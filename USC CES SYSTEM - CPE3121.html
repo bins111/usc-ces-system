@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USC CES Portal</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--g:#0b5d2a;--g2:#0f7a37;--y:#f2b705;--bg:#f4f7f2;--card:#fff;--tx:#17261c;--mut:#5b6b60;--bd:#d9e3d9;--danger:#b3261e;--head:var(--g)}
+@media (prefers-color-scheme:dark){:root{--g:#1f8a47;--g2:#27a557;--bg:#0f1712;--card:#18231c;--tx:#e8f0ea;--mut:#9fb3a5;--bd:#2c3d32;--danger:#f2877f;--head:var(--y);color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;line-height:1.45;min-height:100vh}
+header{background:#0b5d2a;color:#fff;border-bottom:4px solid var(--y)}
+.bar{max-width:980px;margin:auto;padding:14px 18px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{width:42px;height:42px;border-radius:50%;background:var(--y);color:#0b5d2a;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.bar h1{font-size:18px;margin:0;line-height:1.2}.bar small{opacity:.85;display:block;font-size:12px}.sp{flex:1}
+main{max-width:980px;margin:auto;padding:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.auth{max-width:420px;margin:30px auto}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1;background:transparent;color:var(--tx);border:1px solid var(--bd)}
+.tabs button.on{background:var(--g);color:#fff;border-color:var(--g)}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=checkbox]{width:auto;margin-right:8px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--y);border-color:var(--g)}
+button{font:inherit;cursor:pointer;border-radius:8px;padding:9px 14px;border:1px solid transparent;font-weight:600}
+.pri{background:var(--g);color:#fff}.pri:hover{background:var(--g2)}.gold{background:var(--y);color:#1b3a22}
+.out{background:transparent;color:var(--tx);border-color:var(--bd)}.dng{background:transparent;color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.5;cursor:not-allowed}.hdrbtn{background:rgba(255,255,255,.15);color:#fff}
+.link{background:none;border:0;padding:0;color:var(--g2);text-decoration:underline;font-size:13px}
+.err{color:var(--danger);font-size:13px;margin-top:8px;min-height:18px}.ok{color:var(--g2);font-size:13px;margin-bottom:10px;font-weight:600}
+.meter{background:#0b5d2a;color:#fff;border-radius:12px;padding:18px;margin-bottom:16px;border-left:8px solid var(--y)}
+.meter b{font-size:34px;color:var(--y)}.track{height:12px;background:rgba(255,255,255,.25);border-radius:99px;overflow:hidden;margin-top:10px}
+.fill{height:100%;background:var(--y);border-radius:99px;transition:width .4s}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.act h3{margin:0 0 6px;color:var(--head)}h2{color:var(--head);margin:0 0 12px;font-size:20px}
+.meta{font-size:14px;color:var(--mut);margin:3px 0}
+.pill{display:inline-block;background:var(--y);color:#1b3a22;font-weight:700;border-radius:99px;padding:2px 10px;font-size:13px}
+.slots{font-size:13px;font-weight:600}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:520px){.two{grid-template-columns:1fr}}
+ul.st{list-style:none;margin:10px 0 0;padding:0}
+ul.st li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--bd);font-size:14px}
+.empty{color:var(--mut);text-align:center;padding:24px}.note{font-size:12px;color:var(--mut);margin-top:10px}
+.banner{background:var(--y);color:#1b3a22;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;font-weight:600}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo">USC</div>
+  <div><h1>CES Portal</h1><small>University of San Carlos · Community Extension Services</small></div>
+  <div class="sp"></div><div id="who"></div>
+</div></header>
+<main id="app"><div class="empty">Loading…</div></main>
+
+<script>
+/* ====== 1) PASTE YOUR SUPABASE DETAILS HERE ====== */
+const SUPABASE_URL = "https://hdwapmcteenmadohcyed.supabase.co";
+const SUPABASE_KEY = "sb_publishable_eU1AzhkVdXa8P1zv8KaB2Q_LSodCgsn";
+/* ================================================= */
+const GOAL = 100; // CES points target on the meter
+const ID_RE = /^[0-9]{8}$/;
+const ID_MSG = "Invalid ID number. It must be exactly 8 digits (numbers only, no letters).";
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = d => { try { return new Date(d + "T00:00").toLocaleDateString(undefined, {weekday:"short", year:"numeric", month:"short", day:"numeric"}); } catch { return d; } };
+const mins = t => { const [h, m] = (t || "").split(":").map(Number); return isNaN(h) || isNaN(m) ? null : h * 60 + m; };
+const t12 = t => { const m = mins(t); if (m === null) return ""; const h = Math.floor(m / 60); return ((h + 11) % 12 + 1) + ":" + String(m % 60).padStart(2, "0") + " " + (h < 12 ? "AM" : "PM"); };
+const tm = a => t12(a.start_time) + " – " + t12(a.end_time);
+const v = k => ($("#f-" + k)?.value ?? "").trim();
+const err = m => { const e = $("#err"); if (e) e.textContent = m; };
+
+if (SUPABASE_URL.startsWith("PASTE")) { document.getElementById("app").innerHTML = '<div class="card empty">Setup needed: open index.html and paste your Supabase Project URL and key at the top of the script.</div>'; throw new Error("Supabase not configured"); }
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let session = null, profile = null, acts = [], mine = new Map(), rosters = {};
+let q = "", flt = "all", period = "upcoming";
+let perr = "", tab = "login", notice = "", editing = null, open = {}, recovery = false;
+
+sb.auth.onAuthStateChange((ev, s) => {
+  if (ev === "PASSWORD_RECOVERY") recovery = true;
+  const changed = (s?.user?.id) !== (session?.user?.id);
+  session = s;
+  if (changed || ev === "PASSWORD_RECOVERY") setTimeout(load, 0);
+});
+(async () => { const { data } = await sb.auth.getSession(); session = data.session; load(); })();
+
+async function load() {
+  if (!session) { profile = null; acts = []; render(); return; }
+  const { data: p, error: pe } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  profile = p; perr = pe ? pe.message : (p ? "" : "No profile found for this account.");
+  if (profile) await loadData();
+  render();
+}
+async function loadData() {
+  const { data: a } = await sb.from("activity_list").select("*").order("date").order("start_time");
+  acts = a || [];
+  if (profile.role === "teacher") {
+    const { data: s } = await sb.from("signups").select("activity_id,student_id,attended,profiles(full_name,id_number)");
+    rosters = {};
+    (s || []).forEach(r => (rosters[r.activity_id] ??= []).push({ id: r.student_id, name: r.profiles?.full_name, idn: r.profiles?.id_number, att: r.attended }));
+  } else {
+    const { data: s } = await sb.from("signups").select("activity_id,attended").eq("student_id", session.user.id);
+    mine = new Map((s || []).map(r => [r.activity_id, r.attended]));
+  }
+}
+
+function render() {
+  $("#who").innerHTML = profile ? `<span style="font-size:13px;margin-right:8px">${esc(profile.full_name)} · <b style="color:var(--y)">${esc(profile.role)}</b></span><button class="hdrbtn" data-a="logout">Log out</button>` : session ? `<button class="hdrbtn" data-a="logout">Log out</button>` : "";
+  $("#app").innerHTML = recovery ? recoveryView() : !session ? authView() : !profile ? `<div class="card empty">${perr ? "Couldn’t load your profile.<br><small>" + esc(perr) + "</small><br>Try logging out and in again, or contact the administrator." : "Loading your profile…"}</div>`
+    : profile.role === "teacher" ? teacherView() : studentView();
+}
+
+/* ---------- Auth ---------- */
+function authView() {
+  const n = notice ? `<div class="ok">${esc(notice)}</div>` : ""; notice = "";
+  if (tab === "forgot") return `<div class="card auth"><b>Reset password</b>
+    <div class="note" style="margin:6px 0 0">Enter your account email. We’ll send you a link to choose a new password.</div>
+    <label>Email</label><input id="f-email" type="email" autocomplete="email">
+    <div class="err" id="err"></div>
+    <button class="pri" style="width:100%;margin-top:6px" data-a="forgot">Send reset link</button>
+    <div style="text-align:center;margin-top:12px"><button class="link" data-a="tab" data-t="login">← Back to log in</button></div></div>`;
+  const reg = tab === "register";
+  return `<div class="card auth">${n}
+    <div class="tabs"><button data-a="tab" data-t="login" class="${reg ? "" : "on"}">Log in</button><button data-a="tab" data-t="register" class="${reg ? "on" : ""}">Create account</button></div>
+    ${reg ? `<label>ID number</label><input id="f-id" inputmode="numeric" maxlength="8" placeholder="8-digit ID number, e.g. 20231234">
+    <label>Full name</label><input id="f-name" autocomplete="name">` : ""}
+    <label>Email</label><input id="f-email" type="email" autocomplete="email">
+    <label>Password</label><input id="f-pw" type="password" autocomplete="${reg ? "new-password" : "current-password"}">
+    ${reg ? `<label>Confirm password</label><input id="f-pw2" type="password" autocomplete="new-password">
+    <label style="font-weight:400;margin-top:14px"><input type="checkbox" id="f-teacher">I’m a teacher (an administrator must approve this)</label>`
+    : `<div style="text-align:right;margin-top:4px"><button class="link" data-a="tab" data-t="forgot">Forgot password?</button></div>`}
+    <div class="err" id="err"></div>
+    <button class="pri" style="width:100%;margin-top:6px" data-a="${reg ? "register" : "login"}">${reg ? "Create account" : "Log in"}</button></div>`;
+}
+function recoveryView() {
+  return `<div class="card auth"><b>Choose a new password</b>
+    <label>New password</label><input id="f-pw" type="password" autocomplete="new-password">
+    <label>Confirm new password</label><input id="f-pw2" type="password" autocomplete="new-password">
+    <div class="err" id="err"></div><button class="pri" style="width:100%;margin-top:6px" data-a="setpw">Save new password</button></div>`;
+}
+async function doRegister() {
+  const idn = v("id"), name = v("name"), email = v("email"), pw = $("#f-pw").value, pw2 = $("#f-pw2").value;
+  if (!ID_RE.test(idn)) return err(ID_MSG);
+  if (!name) return err("Please enter your full name.");
+  if (!email) return err("Please enter your email.");
+  if (pw.length < 6) return err("Password must be at least 6 characters.");
+  if (pw !== pw2) return err("Passwords don’t match.");
+  const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { id_number: idn, full_name: name, wants_teacher: $("#f-teacher").checked } } });
+  if (error) return err(/database error/i.test(error.message) ? "Couldn’t create the account. That ID number or email may already be registered." : error.message);
+  if (!data.session) { tab = "login"; notice = "Account created! Check your email to confirm it, then log in."; render(); }
+}
+async function doLogin() {
+  const { error } = await sb.auth.signInWithPassword({ email: v("email"), password: $("#f-pw").value });
+  if (error) err(/confirm/i.test(error.message) ? "Please confirm your email first (check your inbox)." : "Incorrect email or password.");
+}
+async function doForgot() {
+  const email = v("email"); if (!email) return err("Please enter your email.");
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  if (error) return err(error.message);
+  tab = "login"; notice = "If that email is registered, a reset link is on its way."; render();
+}
+async function doSetPw() {
+  const pw = $("#f-pw").value;
+  if (pw.length < 6) return err("Password must be at least 6 characters.");
+  if (pw !== $("#f-pw2").value) return err("Passwords don’t match.");
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) return err(error.message);
+  recovery = false; history.replaceState(null, "", location.pathname); load();
+}
+
+/* ---------- Shared: period + search + filters ---------- */
+const ended = a => new Date(a.date + "T" + (a.end_time || "23:59:59")) < new Date();
+const hit = a => !q.trim() || [a.title, a.venue, a.description].some(t => (t || "").toLowerCase().includes(q.trim().toLowerCase()));
+const inPeriod = a => (period === "past") === ended(a);
+const ordered = rows => period === "past" ? [...rows].reverse() : rows;
+function toolbar(opts) {
+  const up = acts.filter(a => !ended(a)).length, past = acts.length - up;
+  return `<div class="card" style="padding:12px"><div class="tabs" style="margin-bottom:10px">
+    <button data-a="period" data-p="upcoming" class="${period === "upcoming" ? "on" : ""}">Upcoming (${up})</button>
+    <button data-a="period" data-p="past" class="${period === "past" ? "on" : ""}">Past (${past})</button></div>
+    <div class="two"><input id="q" type="search" placeholder="Search title, venue or description…" value="${esc(q)}">
+    <select id="flt">${opts.map(([val, t]) => `<option value="${val}" ${flt === val ? "selected" : ""}>${t}</option>`).join("")}</select></div></div>`;
+}
+function refreshList() { const l = $("#list"); if (l) l.innerHTML = profile.role === "teacher" ? teacherList() : studentList(); }
+
+/* ---------- Student ---------- */
+const conflict = a => { const s = mins(a.start_time), e = mins(a.end_time);
+  return acts.find(o => o.id !== a.id && mine.has(o.id) && o.date === a.date && s < mins(o.end_time) && mins(o.start_time) < e) || null; };
+function studentView() {
+  const earned = acts.filter(a => mine.get(a.id) === true).reduce((s, a) => s + a.ces, 0);
+  const pending = acts.filter(a => mine.get(a.id) === false && !ended(a)).reduce((s, a) => s + a.ces, 0);
+  const pct = Math.min(100, Math.round(earned / GOAL * 100));
+  const pend = profile.requested_teacher ? `<div class="banner">Your teacher request is pending approval. Until then you’re using a student account.</div>` : "";
+  return `${pend}<div class="meter"><div>CES Meter</div><div><b>${earned}</b> / ${GOAL} CES points earned</div>
+    <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+    <div style="font-size:13px;margin-top:6px">${pct}% of your goal${pending ? ` · +${pending} pending attendance` : ""}</div></div>
+    <h2>CES Activities</h2>${toolbar([["all", "All"], ["open", "Open slots"], ["joined", "Joined"], ["attended", "Attended"]])}
+    <div id="list">${studentList()}</div>`;
+}
+function studentList() {
+  const rows = ordered(acts.filter(inPeriod).filter(hit).filter(a => flt === "all" || (flt === "open" && !mine.has(a.id) && a.taken < a.slots)
+    || (flt === "joined" && mine.has(a.id)) || (flt === "attended" && mine.get(a.id) === true)));
+  if (!rows.length) return `<div class="card empty">${acts.length ? "No activities match." : "No CES activities yet. Check back soon!"}</div>`;
+  return `<div class="grid">${rows.map(a => {
+    const left = Math.max(0, a.slots - a.taken), j = mine.has(a.id), c = j || ended(a) ? null : conflict(a);
+    let act;
+    if (j) act = mine.get(a.id) ? `<span class="pill" style="background:var(--g);color:#fff">Attended ✓ · +${a.ces} CES earned</span>`
+      : ended(a) ? `<span class="pill" style="background:var(--bd);color:var(--tx)">Not marked present</span>`
+      : `<button class="out" data-a="leave" data-id="${a.id}">Leave activity</button><span class="pill" style="background:var(--g);color:#fff">Joined · awaiting attendance</span>`;
+    else act = ended(a) ? `<button class="out" disabled>Ended</button>`
+      : `<button class="pri" data-a="join" data-id="${a.id}" ${left && !c ? "" : "disabled"}>${!left ? "Full" : c ? "Time conflict" : "Join activity"}</button>`;
+    return `<div class="card act" style="margin:0"><h3>${esc(a.title)}</h3>${a.description ? `<div class="meta">${esc(a.description)}</div>` : ""}
+      <div class="meta">📅 ${esc(fmt(a.date))}</div><div class="meta">🕒 ${esc(tm(a))}</div><div class="meta">📍 ${esc(a.venue)}</div>
+      <div style="margin:8px 0"><span class="pill">+${esc(a.ces)} CES</span></div>
+      <div class="slots">${left} of ${esc(a.slots)} slots available</div>
+      ${c ? `<div class="meta" style="color:var(--danger);font-weight:600">⚠ Time conflict with “${esc(c.title)}” (${esc(tm(c))})</div>` : ""}
+      <div class="row">${act}</div></div>`;
+  }).join("")}</div>`;
+}
+
+/* ---------- Teacher ---------- */
+function teacherView() {
+  const e = editing === "new" ? {} : acts.find(a => a.id === editing) || {};
+  return `<h2>Manage CES Activities</h2>
+  ${editing ? `<div class="card"><b>${editing === "new" ? "Add activity" : "Edit activity"}</b>
+    <label>Title</label><input id="f-title" value="${esc(e.title)}">
+    <label>Description (optional)</label><textarea id="f-desc" rows="2">${esc(e.description)}</textarea>
+    <div class="two"><div><label>Date</label><input id="f-date" type="date" value="${esc(e.date)}"></div><div><label>Venue</label><input id="f-venue" value="${esc(e.venue)}"></div>
+    <div><label>CES points</label><input id="f-ces" type="number" min="0" value="${esc(e.ces ?? "")}"></div><div><label>Available slots</label><input id="f-slots" type="number" min="1" value="${esc(e.slots ?? "")}"></div>
+    <div><label>Start time</label><input id="f-start" type="time" value="${esc((e.start_time || "").slice(0, 5))}"></div><div><label>End time</label><input id="f-end" type="time" value="${esc((e.end_time || "").slice(0, 5))}"></div></div>
+    <div class="err" id="err"></div><div class="row"><button class="pri" data-a="save">Save</button><button class="out" data-a="cancel">Cancel</button></div></div>`
+  : `<button class="gold" style="margin-bottom:14px" data-a="new">＋ Add activity</button>`}
+  ${toolbar([["all", "All"], ["students", "Has students"], ["open", "Has open slots"], ["full", "Full"]])}
+  <div id="list">${teacherList()}</div>`;
+}
+function teacherList() {
+  const rows = ordered(acts.filter(inPeriod).filter(hit).filter(a => flt === "all" || (flt === "students" && a.taken > 0)
+    || (flt === "open" && a.taken < a.slots) || (flt === "full" && a.taken >= a.slots)));
+  if (!rows.length) return `<div class="card empty">${acts.length ? "No activities match." : "No activities yet. Add the first one!"}</div>`;
+  return rows.map(a => {
+    const ps = rosters[a.id] || [], here = ps.filter(p => p.att).length;
+    return `<div class="card act"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><h3>${esc(a.title)}</h3>
+      ${a.description ? `<div class="meta">${esc(a.description)}</div>` : ""}<div class="meta">📅 ${esc(fmt(a.date))} · 🕒 ${esc(tm(a))} · 📍 ${esc(a.venue)}</div></div>
+      <div><span class="pill">${esc(a.ces)} CES</span><div class="slots" style="margin-top:6px">${ps.length}/${esc(a.slots)} joined · ${here} present</div></div></div>
+      <div class="row"><button class="out" data-a="toggle" data-id="${a.id}">${open[a.id] ? "Hide" : "View"} students (${ps.length})</button>
+      <button class="out" data-a="edit" data-id="${a.id}">Edit</button><button class="dng" data-a="del" data-id="${a.id}">Remove</button></div>
+      ${open[a.id] ? (ps.length ? `<div class="row"><button class="gold" data-a="allpresent" data-id="${a.id}">Mark all present</button></div>
+      <ul class="st">${ps.map(p => `<li><span>${esc(p.name)} <span style="color:var(--mut)">(${esc(p.idn)})</span></span><span class="row" style="margin:0">
+        <button class="${p.att ? "pri" : "out"}" data-a="att" data-id="${a.id}" data-s="${esc(p.id)}" data-val="${p.att ? 0 : 1}">${p.att ? "✓ Present" : "Mark present"}</button>
+        <button class="dng" data-a="kick" data-id="${a.id}" data-s="${esc(p.id)}">Remove</button></span></li>`).join("")}</ul>`
+      : `<div class="meta" style="margin-top:10px">No students have joined yet.</div>`) : ""}</div>`;
+  }).join("");
+}
+async function save() {
+  const d = { title: v("title"), description: v("desc") || null, date: v("date"), venue: v("venue"), ces: +v("ces"), slots: +v("slots"), start_time: v("start"), end_time: v("end") };
+  if (!d.title || !d.date || !d.venue || v("ces") === "" || !(d.ces >= 0) || !(d.slots >= 1) || !d.start_time || !d.end_time) return err("Please fill in all required fields.");
+  if (d.end_time <= d.start_time) return err("End time must be later than the start time.");
+  const { error } = editing === "new" ? await sb.from("activities").insert({ ...d, created_by: session.user.id }) : await sb.from("activities").update(d).eq("id", editing);
+  if (error) return err(error.message);
+  editing = null; await loadData(); render();
+}
+async function run(p) { const { error } = await p; if (error) alert(error.message); await loadData(); render(); }
+
+/* ---------- Events ---------- */
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-a]"); if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === "tab") { tab = b.dataset.t; render(); }
+  else if (a === "register") doRegister();
+  else if (a === "login") doLogin();
+  else if (a === "forgot") doForgot();
+  else if (a === "setpw") doSetPw();
+  else if (a === "logout") { await sb.auth.signOut(); session = null; profile = null; editing = null; tab = "login"; render(); }
+  else if (a === "join") run(sb.rpc("join_activity", { p_activity: id }));
+  else if (a === "leave") run(sb.from("signups").delete().eq("activity_id", id).eq("student_id", session.user.id));
+  else if (a === "new") { editing = "new"; render(); }
+  else if (a === "edit") { editing = id; render(); window.scrollTo(0, 0); }
+  else if (a === "cancel") { editing = null; render(); }
+  else if (a === "save") save();
+  else if (a === "period") { period = b.dataset.p; flt = "all"; render(); }
+  else if (a === "att") run(sb.from("signups").update({ attended: b.dataset.val === "1" }).eq("activity_id", id).eq("student_id", b.dataset.s));
+  else if (a === "allpresent") run(sb.from("signups").update({ attended: true }).eq("activity_id", id));
+  else if (a === "toggle") { open[id] = !open[id]; render(); }
+  else if (a === "del") { if (confirm("Remove this activity and its sign-ups?")) run(sb.from("activities").delete().eq("id", id)); }
+  else if (a === "kick") { if (confirm("Remove this student from the activity?")) run(sb.from("signups").delete().eq("activity_id", id).eq("student_id", b.dataset.s)); }
+});
+document.addEventListener("input", e => { if (e.target.id === "q") { q = e.target.value; refreshList(); } });
+document.addEventListener("change", e => { if (e.target.id === "flt") { flt = e.target.value; refreshList(); } });
+document.addEventListener("keydown", e => {
+  if (e.key !== "Enter" || !e.target.matches("input") || e.target.type === "checkbox") return;
+  if (recovery) doSetPw(); else if (!session) ({ register: doRegister, forgot: doForgot, login: doLogin })[tab]();
+});
+</script>
+</body>
+</html>
